@@ -8,7 +8,7 @@ Always generated.
 
 ## Runs On
 
-- `pull_request_target`
+- `pull_request`
 
 ## Calls
 
@@ -44,7 +44,7 @@ flowchart LR
 ## Behavior
 
 - Uses the shared CI config as the labeler source.
-- Routes secret-requiring label writes through `pull_request_target`.
+- Runs labeling on `pull_request` using the caller's available token permissions.
 - Uses `secrets.CI_BOT_TOKEN` as the reusable workflow `token` secret.
 - The reusable workflow checks out the repository configuration and delegates matching to the
   [`pr-labeler`](../actions/pr-labeler/README.md) composite action.

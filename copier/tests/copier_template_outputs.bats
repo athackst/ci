@@ -76,6 +76,15 @@ collect_copier_managed_paths() {
   run grep -q "automerge-mode: poll" "${wf_dir}/pr_automerge.yml"
   [ "$status" -eq 0 ]
 
+  run grep -Fq 'token: ${{ secrets.CI_BOT_TOKEN }}' "${wf_dir}/pr_labeler.yml"
+  [ "$status" -eq 0 ]
+
+  run grep -q '^  pull_request:' "${wf_dir}/pr_labeler.yml"
+  [ "$status" -eq 0 ]
+
+  run grep -q 'pull_request_target:' "${wf_dir}/pr_labeler.yml"
+  [ "$status" -ne 0 ]
+
   run grep -q "DRAFT_RELEASE_ID" "${wf_dir}/release_draft.yml"
   [ "$status" -ne 0 ]
 }
