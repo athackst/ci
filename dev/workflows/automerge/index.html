@@ -624,6 +624,21 @@
 
 
 <li class="list-style-none">
+  <a href="/ci/dev/workflows/automerge_sweep/" class="ActionListItem-label no-underline">
+    <div class="menu-item ActionList-item border-0" >
+      Automerge Sweep
+    </div>
+  </a>
+</li>
+
+
+
+
+
+
+
+
+<li class="list-style-none">
   <a href="/ci/dev/workflows/ci_updater/" class="ActionListItem-label no-underline">
     <div class="menu-item ActionList-item border-0" >
       Ci Updater
@@ -1149,6 +1164,18 @@
 
 
 
+<a href="/ci/dev/workflows/automerge_sweep/" class="menu-item border-0" role="menuitem" >
+  Automerge Sweep
+</a>
+
+
+
+
+
+
+
+
+
 <a href="/ci/dev/workflows/ci_updater/" class="menu-item border-0" role="menuitem" >
   Ci Updater
 </a>
@@ -1331,15 +1358,26 @@
             <div class="col-12 col-md-8 markdown-body p-responsive">
                 <h1 id="automerge">Automerge</h1>
 
-<p>Handle pull requests labeled <code class="language-plaintext highlighter-rouge">automerge</code> using poll, native, or disabled mode.</p>
+<p>Automatically merge PRs labeled <code class="language-plaintext highlighter-rouge">automerge</code> using poll, native, or disabled mode.</p>
 
 <h2 id="usage">Usage</h2>
 
-<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">jobs</span><span class="pi">:</span>
+<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">on</span><span class="pi">:</span>
+  <span class="na">pull_request</span><span class="pi">:</span>
+    <span class="na">types</span><span class="pi">:</span> <span class="pi">[</span><span class="nv">opened</span><span class="pi">,</span> <span class="nv">reopened</span><span class="pi">,</span> <span class="nv">labeled</span><span class="pi">,</span> <span class="nv">unlabeled</span><span class="pi">,</span> <span class="nv">ready_for_review</span><span class="pi">,</span> <span class="nv">synchronize</span><span class="pi">]</span>
+
+<span class="na">jobs</span><span class="pi">:</span>
   <span class="na">automerge</span><span class="pi">:</span>
+    <span class="na">if</span><span class="pi">:</span> <span class="s">$</span>
+    <span class="na">permissions</span><span class="pi">:</span>
+      <span class="na">contents</span><span class="pi">:</span> <span class="s">write</span>
+      <span class="na">pull-requests</span><span class="pi">:</span> <span class="s">write</span>
+      <span class="na">checks</span><span class="pi">:</span> <span class="s">read</span>
     <span class="na">uses</span><span class="pi">:</span> <span class="s">athackst/ci/.github/workflows/automerge.yml@main</span>
     <span class="na">with</span><span class="pi">:</span>
-      <span class="na">automerge-mode</span><span class="pi">:</span> <span class="s">poll</span>
+      <span class="na">pr-number</span><span class="pi">:</span> <span class="s">$</span>
+      <span class="na">head-sha</span><span class="pi">:</span> <span class="s">$</span>
+      <span class="na">automerge-mode</span><span class="pi">:</span> <span class="s">native</span>
     <span class="na">secrets</span><span class="pi">:</span>
       <span class="na">token</span><span class="pi">:</span> <span class="s">$</span>
 </code></pre></div></div>
@@ -1355,6 +1393,16 @@
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">pr-number</code></td>
+      <td>Pull request to update.</td>
+      <td>Required</td>
+    </tr>
+    <tr>
+      <td><code class="language-plaintext highlighter-rouge">head-sha</code></td>
+      <td>Expected PR head commit. Merge operations skip if the head has changed.</td>
+      <td>Required</td>
+    </tr>
     <tr>
       <td><code class="language-plaintext highlighter-rouge">automerge-mode</code></td>
       <td>(optional) Merge strategy for PRs labeled <code class="language-plaintext highlighter-rouge">automerge</code>. Use <code class="language-plaintext highlighter-rouge">poll</code>, <code class="language-plaintext highlighter-rouge">native</code>, or <code class="language-plaintext highlighter-rouge">disabled</code>.</td>
@@ -1375,7 +1423,7 @@
   <tbody>
     <tr>
       <td><code class="language-plaintext highlighter-rouge">token</code></td>
-      <td>Token used to inspect labels, enable auto-merge, and merge pull requests.</td>
+      <td>Required token used to inspect pull requests, enable auto-merge, and merge pull requests. Callers can pass <code class="language-plaintext highlighter-rouge">$</code>.</td>
     </tr>
   </tbody>
 </table>
@@ -1390,18 +1438,15 @@
 <h2 id="advanced">Advanced</h2>
 
 <ul>
-  <li>Callers should trigger on <code class="language-plaintext highlighter-rouge">labeled</code>, <code class="language-plaintext highlighter-rouge">unlabeled</code>, <code class="language-plaintext highlighter-rouge">ready_for_review</code>, and
-<code class="language-plaintext highlighter-rouge">synchronize</code>, with per-PR concurrency and <code class="language-plaintext highlighter-rouge">cancel-in-progress: false</code>. This avoids cancelled
-required checks when several label events arrive together.</li>
-  <li>Automerge requires a non-draft PR with the <code class="language-plaintext highlighter-rouge">automerge</code> label and a head branch
-in the target repository. The label is removed from fork PRs.</li>
-  <li><code class="language-plaintext highlighter-rouge">poll</code> waits for required checks, treats neutral checks as passing, and
-confirms the PR is still open and labeled immediately before merging, so
-queued label events do not need to cancel an active poll for safety.
-New commits queue a fresh poll. If the PR head changes, the older run skips
-merging; the merge is also pinned to the commit whose checks passed.</li>
-  <li><code class="language-plaintext highlighter-rouge">native</code> enables GitHub auto-merge. Removing the label does not disable
-auto-merge that was enabled manually or by an earlier run.</li>
+  <li>Only open, non-draft pull requests from the same repository with the
+<code class="language-plaintext highlighter-rouge">automerge</code> label qualify for merging.</li>
+  <li>To use <code class="language-plaintext highlighter-rouge">native</code> mode, enable auto-merge in the repository settings. GitHub
+enforces the repository’s merge requirements. Use <code class="language-plaintext highlighter-rouge">poll</code> mode to wait for
+checks before merging directly.</li>
+  <li>Removing <code class="language-plaintext highlighter-rouge">automerge</code> cancels native auto-merge through the pull request event.
+Poll mode checks that the label is still present before merging.</li>
+  <li>In <code class="language-plaintext highlighter-rouge">disabled</code> mode, the workflow skips all work. Cancel any existing native
+auto-merge directly in GitHub.</li>
 </ul>
 
 
@@ -1415,8 +1460,8 @@ auto-merge that was enabled manually or by an earlier run.</li>
                         
 
                         
-                        <a class="next_page" rel="next" href="/ci/dev/workflows/ci_updater/"
-                            aria-disabled="false">Ci Updater</a>
+                        <a class="next_page" rel="next" href="/ci/dev/workflows/automerge_sweep/"
+                            aria-disabled="false">Automerge Sweep</a>
                         
                         
                     </div>

@@ -624,6 +624,21 @@
 
 
 <li class="list-style-none">
+  <a href="/ci/dev/workflows/automerge_sweep/" class="ActionListItem-label no-underline">
+    <div class="menu-item ActionList-item border-0" >
+      Automerge Sweep
+    </div>
+  </a>
+</li>
+
+
+
+
+
+
+
+
+<li class="list-style-none">
   <a href="/ci/dev/workflows/ci_updater/" class="ActionListItem-label no-underline">
     <div class="menu-item ActionList-item border-0" >
       Ci Updater
@@ -1149,6 +1164,18 @@
 
 
 
+<a href="/ci/dev/workflows/automerge_sweep/" class="menu-item border-0" role="menuitem" >
+  Automerge Sweep
+</a>
+
+
+
+
+
+
+
+
+
 <a href="/ci/dev/workflows/ci_updater/" class="menu-item border-0" role="menuitem" >
   Ci Updater
 </a>
@@ -1341,37 +1368,43 @@
             <div class="col-12 col-md-8 markdown-body p-responsive">
                 <h1 id="pr-automerge">PR Automerge</h1>
 
-<p><code class="language-plaintext highlighter-rouge">pr_automerge.yml</code> handles pull requests labeled <code class="language-plaintext highlighter-rouge">automerge</code>.</p>
+<p><code class="language-plaintext highlighter-rouge">pr_automerge.yml</code> automatically merges PRs labeled <code class="language-plaintext highlighter-rouge">automerge</code>.</p>
 
-<h2 id="generated-when">Generated When</h2>
+<h2 id="generated-when">Generated when</h2>
 
 <p>Always generated.</p>
 
-<h2 id="runs-on">Runs On</h2>
+<h2 id="runs-on">Runs on</h2>
 
 <ul>
-  <li><code class="language-plaintext highlighter-rouge">pull_request</code> when labels are added or removed</li>
+  <li><code class="language-plaintext highlighter-rouge">pull_request</code> when a PR opens, reopens, receives new commits, becomes ready
+for review, or has labels added or removed</li>
+  <li>Hourly at minute 17 (<code class="language-plaintext highlighter-rouge">17 * * * *</code>)</li>
+  <li><code class="language-plaintext highlighter-rouge">workflow_dispatch</code> for an immediate repository sweep</li>
 </ul>
 
 <h2 id="calls">Calls</h2>
 
-<div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">uses</span><span class="pi">:</span> <span class="s">athackst/ci/.github/workflows/automerge.yml@main</span>
-</code></pre></div></div>
-
-<p>See <a href="/ci/dev/workflows/automerge/"><code class="language-plaintext highlighter-rouge">automerge.yml</code></a> for the reusable workflow
-contract.</p>
+<ul>
+  <li>PR events call <a href="/ci/dev/workflows/automerge/"><code class="language-plaintext highlighter-rouge">automerge.yml</code></a> at
+<code class="language-plaintext highlighter-rouge">athackst/ci/.github/workflows/automerge.yml@main</code>.</li>
+  <li>Scheduled and manual runs call <a href="/ci/dev/workflows/automerge_sweep/"><code class="language-plaintext highlighter-rouge">automerge_sweep.yml</code></a>
+at <code class="language-plaintext highlighter-rouge">athackst/ci/.github/workflows/automerge_sweep.yml@main</code>.</li>
+</ul>
 
 <h2 id="dependencies">Dependencies</h2>
 
 <pre><code class="language-mermaid">flowchart LR
     template["Template workflow&lt;br/&gt;pr_automerge.yml"] --&gt; automerge["Reusable workflow&lt;br/&gt;automerge.yml"]
+    template --&gt; sweep["Reusable workflow&lt;br/&gt;automerge_sweep.yml"]
+    sweep --&gt; automerge
     automerge --&gt; checks["Action&lt;br/&gt;wechuli/allcheckspassed"]
 
     classDef template fill:#e0f2fe,stroke:#0284c7
     classDef workflow fill:#ede9fe,stroke:#7c3aed
     classDef action fill:#ecfccb,stroke:#65a30d
     class template template
-    class automerge workflow
+    class automerge,sweep workflow
     class checks action
 </code></pre>
 
@@ -1386,24 +1419,12 @@ contract.</p>
 <h2 id="behavior">Behavior</h2>
 
 <ul>
-  <li>Subscribes to <code class="language-plaintext highlighter-rouge">labeled</code>, <code class="language-plaintext highlighter-rouge">unlabeled</code>, and <code class="language-plaintext highlighter-rouge">ready_for_review</code> pull request
-activity. Each event can reconcile the live PR state; closed PRs are
-ignored.</li>
-  <li>Reconciles an existing <code class="language-plaintext highlighter-rouge">automerge</code> label when a draft PR becomes ready for
-review.</li>
-  <li>Passes the Copier <code class="language-plaintext highlighter-rouge">automerge_mode</code> answer to the reusable Automerge workflow.</li>
-  <li>Refuses to enable or perform automerge for pull requests whose head branch is
-hosted in a fork.</li>
-  <li>Removes the <code class="language-plaintext highlighter-rouge">automerge</code> label from fork PRs while leaving manually configured
-native auto-merge state unchanged.</li>
-  <li>In <code class="language-plaintext highlighter-rouge">poll</code> mode, confirms the <code class="language-plaintext highlighter-rouge">automerge</code> label is still present after checks
-pass and immediately before merging.</li>
-  <li>Reports whether auto-merge was enabled or disabled, the PR was merged, or no
-automerge change was made.</li>
-  <li>Uses per-PR concurrency and lets the latest label or review event reconcile
-the live PR state. A newer event cancels an older run, including polling.</li>
-  <li>Uses <code class="language-plaintext highlighter-rouge">secrets.CI_BOT_TOKEN</code> as the reusable workflow <code class="language-plaintext highlighter-rouge">token</code> secret.</li>
-  <li>The reusable workflow never checks out or runs pull request code.</li>
+  <li>Both jobs use the same <code class="language-plaintext highlighter-rouge">automerge_mode</code> Copier setting. In <code class="language-plaintext highlighter-rouge">native</code> mode,
+enable auto-merge in the repository settings.</li>
+  <li>The sweep picks up labels applied with <code class="language-plaintext highlighter-rouge">github.token</code>, including Dependabot
+labels. Run the workflow manually to process them before the next schedule.</li>
+  <li>Removing <code class="language-plaintext highlighter-rouge">automerge</code> cancels native auto-merge through the pull request event.
+If that event is missed, cancel native auto-merge directly in GitHub.</li>
 </ul>
 
 
@@ -1441,8 +1462,8 @@ the live PR state. A newer event cancels an older run, including polling.</li>
                     <ul id="toc" class="section-nav">
 <li class="toc-entry toc-h1"><a href="#pr-automerge">PR Automerge</a>
 <ul>
-<li class="toc-entry toc-h2"><a href="#generated-when">Generated When</a></li>
-<li class="toc-entry toc-h2"><a href="#runs-on">Runs On</a></li>
+<li class="toc-entry toc-h2"><a href="#generated-when">Generated when</a></li>
+<li class="toc-entry toc-h2"><a href="#runs-on">Runs on</a></li>
 <li class="toc-entry toc-h2"><a href="#calls">Calls</a></li>
 <li class="toc-entry toc-h2"><a href="#dependencies">Dependencies</a></li>
 <li class="toc-entry toc-h2"><a href="#permissions">Permissions</a></li>

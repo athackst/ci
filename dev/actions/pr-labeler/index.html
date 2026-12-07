@@ -624,6 +624,21 @@
 
 
 <li class="list-style-none">
+  <a href="/ci/dev/workflows/automerge_sweep/" class="ActionListItem-label no-underline">
+    <div class="menu-item ActionList-item border-0" >
+      Automerge Sweep
+    </div>
+  </a>
+</li>
+
+
+
+
+
+
+
+
+<li class="list-style-none">
   <a href="/ci/dev/workflows/ci_updater/" class="ActionListItem-label no-underline">
     <div class="menu-item ActionList-item border-0" >
       Ci Updater
@@ -1149,6 +1164,18 @@
 
 
 
+<a href="/ci/dev/workflows/automerge_sweep/" class="menu-item border-0" role="menuitem" >
+  Automerge Sweep
+</a>
+
+
+
+
+
+
+
+
+
 <a href="/ci/dev/workflows/ci_updater/" class="menu-item border-0" role="menuitem" >
   Ci Updater
 </a>
@@ -1441,12 +1468,8 @@
 
 <h2 id="advanced">Advanced</h2>
 
-<ul>
-  <li>Uses the bundled labeler config when <code class="language-plaintext highlighter-rouge">configuration-path</code> is not set.</li>
-  <li>If a custom <code class="language-plaintext highlighter-rouge">configuration-path</code> is missing, the action falls back to the bundled config.</li>
-  <li>Config is schema-validated and flattened before calling <code class="language-plaintext highlighter-rouge">actions/labeler</code>.</li>
-  <li>Intended for pull request contexts where labels can be applied.</li>
-</ul>
+<p>If the file specified by <code class="language-plaintext highlighter-rouge">configuration-path</code> is missing, the action uses its
+bundled configuration.</p>
 
 <h2 id="examples">Examples</h2>
 
