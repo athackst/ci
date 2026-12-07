@@ -2,11 +2,11 @@
 
 `pr_labeler.yml` applies pull request labels from `.github/ci-config.yml`.
 
-## Generated When
+## Generated when
 
 Always generated.
 
-## Runs On
+## Runs on
 
 - `pull_request`
 
@@ -43,8 +43,7 @@ flowchart LR
 
 ## Behavior
 
-- Uses the shared CI config as the labeler source.
-- Runs labeling on `pull_request` using the caller's available token permissions.
-- Uses `secrets.CI_BOT_TOKEN` as the reusable workflow `token` secret.
-- The reusable workflow checks out the repository configuration and delegates matching to the
-  [`pr-labeler`](../actions/pr-labeler/README.md) composite action.
+- Applies labels from `.github/ci-config.yml` to pull requests from the same
+  repository.
+- For Dependabot runs, the labeler can use `github.token` without a Dependabot
+  secret. The [automerge sweep](pr_automerge.md) picks up the resulting labels.

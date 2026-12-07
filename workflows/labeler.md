@@ -28,10 +28,6 @@ jobs:
 
 ## Advanced
 
-- The `github.token` fallback can label Dependabot PRs with the caller's explicit
-  `pull-requests: write` permission.
-- Skip fork PRs in `pull_request` callers because they have a read-only token
-  and cannot access repository secrets.
-- Always reads `.github/ci-config.yml` from the checked-out repository.
-- Delegates the actual labeling logic to the `pr-labeler` composite action.
-- Adds a workflow summary only when labels were actually added.
+- Put your label rules in `.github/ci-config.yml`.
+- Skip fork pull requests in `pull_request` callers because the default token
+  for those runs has read-only permissions.
