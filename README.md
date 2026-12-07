@@ -50,9 +50,6 @@ Add a repository secret named `CI_BOT_TOKEN`:
 2. In the repository, go to `Settings -> Secrets and variables -> Actions`.
 3. Add a new repository secret named `CI_BOT_TOKEN` with that token value.
 
-Dependabot labeling can use `github.token`. The hourly sweep picks up the
-labels without requiring a Dependabot secret.
-
 Required repository permissions for the token:
 
 - `Contents: Read and write` for update commits and draft releases.

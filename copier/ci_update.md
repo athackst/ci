@@ -2,11 +2,11 @@
 
 `ci_update.yml` keeps a consumer repository aligned with this CI template.
 
-## Generated When
+## Generated when
 
 Always generated.
 
-## Runs On
+## Runs on
 
 - Daily schedule at `0 15 * * *`
 - Manual `workflow_dispatch`
@@ -48,5 +48,5 @@ flowchart LR
 
 - Runs `copier update` through the reusable CI Updater workflow.
 - Opens or updates a PR from `ci/update-ci-template`.
-- Labels updater PRs automatically for automerge and changelog skipping.
+- Adds `automerge` and `skip-changelog` to update pull requests.
 - Uses `secrets.CI_BOT_TOKEN` as the reusable workflow `token` secret.
