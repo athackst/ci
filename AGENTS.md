@@ -44,7 +44,6 @@ Consumer repos should call workflows from this repo at `@main` unless explicitly
 
 ## PR Event Model
 
-- `pull_request_target` should be used for secret-requiring metadata operations.
 - `pull_request` should be used for trusted same-repo mutation operations.
 - Dependabot/fork PRs may not have repository secrets on `pull_request`; route secret-requiring behavior through compatible event paths.
 
