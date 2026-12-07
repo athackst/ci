@@ -55,6 +55,7 @@ collect_copier_managed_paths() {
 
   [ -f "${wf_dir}/ci_update.yml" ]
   [ -f "${wf_dir}/pr_automerge.yml" ]
+  [ ! -f "${wf_dir}/automerge_sweep.yml" ]
   [ -f "${wf_dir}/pr_labeler.yml" ]
   [ -f "${wf_dir}/release_draft.yml" ]
   [ -f "${wf_dir}/setup_labels.yml" ]
@@ -76,14 +77,42 @@ collect_copier_managed_paths() {
   run grep -q "automerge-mode: poll" "${wf_dir}/pr_automerge.yml"
   [ "$status" -eq 0 ]
 
-  run grep -Fq 'token: ${{ secrets.CI_BOT_TOKEN }}' "${wf_dir}/pr_labeler.yml"
+  run grep -Fq 'token: ${{ github.token }}' "${wf_dir}/pr_automerge.yml"
   [ "$status" -eq 0 ]
 
-  run grep -q '^  pull_request:' "${wf_dir}/pr_labeler.yml"
+  run grep -Fq "cron: '17 * * * *'" "${wf_dir}/pr_automerge.yml"
   [ "$status" -eq 0 ]
 
-  run grep -q 'pull_request_target:' "${wf_dir}/pr_labeler.yml"
-  [ "$status" -ne 0 ]
+  run grep -q '^      group: automerge-sweep$' "${wf_dir}/pr_automerge.yml"
+  [ "$status" -eq 0 ]
+
+  for workflow in pr_labeler ci_update; do
+    run grep -Fq 'token: ${{ secrets.CI_BOT_TOKEN }}' "${wf_dir}/${workflow}.yml"
+    [ "$status" -eq 0 ]
+  done
+
+  for workflow in pr_labeler pr_automerge; do
+    run grep -q '^  pull_request:' "${wf_dir}/${workflow}.yml"
+    [ "$status" -eq 0 ]
+
+    run grep -q 'pull_request_target:' "${wf_dir}/${workflow}.yml"
+    [ "$status" -ne 0 ]
+  done
+
+  run grep -Fq "head-branch: ['^dependabot/']" "${out_dir}/.github/ci-config.yml"
+  [ "$status" -eq 0 ]
+
+  run grep -q '^  schedule:' "${wf_dir}/pr_automerge.yml"
+  [ "$status" -eq 0 ]
+
+  run grep -Fq 'pr-number: ${{ github.event.pull_request.number }}' "${wf_dir}/pr_automerge.yml"
+  [ "$status" -eq 0 ]
+
+  run grep -Fq 'automerge_sweep.yml@main' "${wf_dir}/pr_automerge.yml"
+  [ "$status" -eq 0 ]
+
+  run grep -c "automerge-mode: poll" "${wf_dir}/pr_automerge.yml"
+  [ "$output" = 2 ]
 
   run grep -q "DRAFT_RELEASE_ID" "${wf_dir}/release_draft.yml"
   [ "$status" -ne 0 ]
@@ -151,8 +180,9 @@ collect_copier_managed_paths() {
   run grep -q "automerge_mode: native" "${answers_file}"
   [ "$status" -eq 0 ]
 
-  run grep -q "automerge-mode: native" "${wf_dir}/pr_automerge.yml"
+  run grep -c "automerge-mode: native" "${wf_dir}/pr_automerge.yml"
   [ "$status" -eq 0 ]
+  [ "$output" = 2 ]
 }
 
 @test "copier update manifest matches rendered managed paths" {

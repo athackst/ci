@@ -2,6 +2,14 @@ name: Automerge
 on:
   workflow_call:
     inputs:
+      pr-number:
+        description: Pull request to update.
+        type: number
+        required: true
+      head-sha:
+        description: Expected PR head commit.
+        type: string
+        required: true
       automerge-mode:
         description: Merge strategy for PRs labeled automerge.
         type: string
@@ -9,22 +17,26 @@ on:
         default: poll
     secrets:
       token:
-        description: Token used to inspect labels, enable auto-merge, and merge pull requests.
+        description: Token used to inspect pull requests, enable auto-merge, and merge pull requests.
         required: true
+
+concurrency:
+  # Shared across event and sweep callers; serialize all updates for this PR.
+  group: automerge-${{ github.repository }}-${{ inputs.pr-number }}
+  cancel-in-progress: false
 
 jobs:
   precheck:
-    if: ${{ github.event.pull_request.state == 'open' && (github.event.action == 'labeled' || github.event.action == 'unlabeled' || github.event.action == 'ready_for_review' || github.event.action == 'synchronize') }}
+    name: Automerge Precheck
+    if: ${{ inputs.automerge-mode != 'disabled' }}
     permissions:
-      contents: read
-      pull-requests: write
+      pull-requests: read
     runs-on: ubuntu-latest
     outputs:
       mode: ${{ steps.decision.outputs.mode }}
       reason: ${{ steps.decision.outputs.reason }}
     steps:
       - name: Check automerge mode
-        id: automerge-mode
         shell: bash
         env:
           AUTOMERGE_MODE: ${{ inputs.automerge-mode }}
@@ -37,121 +49,58 @@ jobs:
               exit 1
               ;;
           esac
-          echo "mode=$AUTOMERGE_MODE" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Check gh auth identity
-        id: auth
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.token }}
-        run: |
-          set -euo pipefail
-
-          if [ -z "$GH_TOKEN" ]; then
-            echo "token is empty; set the repository secret the caller maps to it." >&2
-            exit 1
-          fi
-
-          if ! VIEWER_LOGIN="$(gh api graphql -f query='query { viewer { login } }' --jq '.data.viewer.login')"; then
-            echo "token did not authenticate." >&2
-            exit 1
-          fi
-
-          echo "viewer-login=$VIEWER_LOGIN" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Check automerge label
-        id: automerge-label
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.token }}
-        run: |
-          set -euo pipefail
-          HAS_AUTOMERGE_LABEL="$(gh pr view "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --json labels --jq 'any(.labels[]?; .name == "automerge")')"
-          echo "has-automerge-label=$HAS_AUTOMERGE_LABEL" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Check PR origin and remove fork automerge label
-        id: origin
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.token }}
-          HAS_AUTOMERGE_LABEL: ${{ steps.automerge-label.outputs.has-automerge-label }}
-          HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          IS_SELF=false
-          if [ -n "$HEAD_REPOSITORY" ] && [ "$HEAD_REPOSITORY" = "$REPOSITORY" ]; then
-            IS_SELF=true
-          fi
-          echo "is-self=$IS_SELF" | tee -a "$GITHUB_OUTPUT"
-
-          AUTOMERGE_LABEL_REMOVED=false
-          if [ "$HAS_AUTOMERGE_LABEL" = "true" ] && [ "$IS_SELF" != "true" ]; then
-            echo "Removing automerge label from fork PR #${{ github.event.pull_request.number }}."
-            gh pr edit "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --remove-label automerge
-            AUTOMERGE_LABEL_REMOVED=true
-          fi
-          echo "automerge-label-removed=$AUTOMERGE_LABEL_REMOVED" | tee -a "$GITHUB_OUTPUT"
-
-      - name: Configure automerge mode
+      - name: Select PR operation
         id: decision
         shell: bash
         env:
-          CONFIGURED_MODE: ${{ steps.automerge-mode.outputs.mode }}
-          HAS_AUTOMERGE_LABEL: ${{ steps.automerge-label.outputs.has-automerge-label }}
-          IS_DRAFT: ${{ github.event.pull_request.draft }}
-          IS_SELF: ${{ steps.origin.outputs.is-self }}
-          AUTOMERGE_LABEL_REMOVED: ${{ steps.origin.outputs.automerge-label-removed }}
+          GH_TOKEN: ${{ secrets.token }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          REPOSITORY: ${{ github.repository }}
+          EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
+          AUTOMERGE_MODE: ${{ inputs.automerge-mode }}
+          LABEL_REMOVED: ${{ github.event_name == 'pull_request' && github.event.action == 'unlabeled' && github.event.label.name == 'automerge' && github.event.pull_request.number == inputs.pr-number && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           set -euo pipefail
           MODE=""
           REASON=""
-
-          if [ "$AUTOMERGE_LABEL_REMOVED" = "true" ]; then
-            REASON="Automerge label was removed because pull request head repository is a fork."
-          elif [ "$CONFIGURED_MODE" = "disabled" ]; then
-            REASON="Automerge mode is disabled."
-          elif [ "$IS_SELF" != "true" ]; then
-            REASON="Pull request head repository is a fork."
-          elif [ "$IS_DRAFT" = "true" ]; then
-            REASON="PR is draft."
-          elif [ "$CONFIGURED_MODE" = "poll" ] && [ "$HAS_AUTOMERGE_LABEL" = "true" ]; then
-            MODE="poll"
-          elif [ "$CONFIGURED_MODE" = "native" ] && [ "$HAS_AUTOMERGE_LABEL" = "true" ]; then
-            MODE="native"
+          if [ "$LABEL_REMOVED" = "true" ]; then
+            MODE="disable"
           else
-            REASON="Automerge state is not active."
+            PR_DATA="$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json state,labels,isDraft,isCrossRepository,headRefOid)"
+            if ! printf '%s' "$PR_DATA" | jq -e '.state == "OPEN" and .isDraft == false and .isCrossRepository == false and any(.labels[]?; .name == "automerge")' >/dev/null; then
+              REASON="PR must be open, non-draft, in this repository, and labeled automerge."
+            elif [ "$(printf '%s' "$PR_DATA" | jq -r '.headRefOid')" != "$EXPECTED_HEAD_SHA" ]; then
+              REASON="PR head changed; a later event or sweep will handle the updated commit."
+            else
+              MODE="$AUTOMERGE_MODE"
+            fi
           fi
-
           echo "mode=$MODE" | tee -a "$GITHUB_OUTPUT"
           echo "reason=$REASON" | tee -a "$GITHUB_OUTPUT"
 
   merge:
+    name: Automerge Merge
     needs: precheck
     if: ${{ needs.precheck.result == 'success' && needs.precheck.outputs.mode != '' }}
+    outputs:
+      summary: ${{ steps.disable-merge.outputs.merge-summary || steps.native-merge.outputs.merge-summary || steps.poll-merge.outputs.merge-summary || steps.eligibility.outputs.merge-summary }}
     permissions:
       contents: write
       pull-requests: write
       checks: read
     runs-on: ubuntu-latest
     steps:
-      - name: Enable native auto-merge for labeled PR
-        if: ${{ needs.precheck.outputs.mode == 'native' }}
-        id: native-merge
+      - name: Disable native auto-merge after label removal
+        id: disable-merge
+        if: ${{ needs.precheck.outputs.mode == 'disable' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.token }}
         run: |
           set -euo pipefail
-          PR_STATE="$(gh pr view "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --json state --jq '.state')"
-          if [ "$PR_STATE" != "OPEN" ]; then
-            echo "merge-summary=Skipped native auto-merge because PR is not open." | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          echo "Enabling native automerge for PR #${{ github.event.pull_request.number }}."
-          gh pr merge "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --auto --squash
-          echo "merge-summary=Enabled auto-merge." | tee -a "$GITHUB_OUTPUT"
+          gh pr merge "${{ inputs.pr-number }}" --repo "${{ github.repository }}" --disable-auto
+          echo "merge-summary=Disabled auto-merge after the automerge label was removed." | tee -a "$GITHUB_OUTPUT"
 
       - name: Poll for automerge ready using GitHub checks
         if: ${{ needs.precheck.outputs.mode == 'poll' }}
@@ -160,76 +109,93 @@ jobs:
         continue-on-error: true
         with:
           token: ${{ github.token }}
-          commit_sha: ${{ github.event.pull_request.head.sha }}
+          commit_sha: ${{ inputs.head-sha }}
           delay: "0"
           polling_interval: "1"
           retries: "10"
-          checks_exclude: ".*automerge.*$"
+          checks_exclude: ".*[Aa]utomerge.*$"
           treat_neutral_as_passed: "true"
 
-      - name: Merge PR after GitHub checks pass
-        id: poll-merge
-        if: ${{ needs.precheck.outputs.mode == 'poll' && steps.checks.outcome == 'success' }}
+      - name: Check current PR eligibility
+        id: eligibility
+        if: ${{ needs.precheck.outputs.mode == 'native' || steps.checks.outcome == 'success' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.token }}
-          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
         run: |
           set -euo pipefail
+          PR_DATA="$(gh pr view "${{ inputs.pr-number }}" --repo "${{ github.repository }}" --json state,labels,isDraft,isCrossRepository,headRefOid)"
+          ELIGIBLE=false
+          SUMMARY=""
 
-          # Check that the PR is still open and has the automerge label before merging
-          PR_DATA="$(gh pr view "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --json state,labels,headRefOid)"
-          PR_STATE="$(printf '%s' "$PR_DATA" | jq -r '.state')"
-          HAS_AUTOMERGE_LABEL="$(printf '%s' "$PR_DATA" | jq -r 'any(.labels[]?; .name == "automerge")')"
-          HEAD_SHA="$(printf '%s' "$PR_DATA" | jq -r '.headRefOid')"
-          echo "pr-state=$PR_STATE" | tee -a "$GITHUB_OUTPUT"
-          echo "has-automerge-label=$HAS_AUTOMERGE_LABEL" | tee -a "$GITHUB_OUTPUT"
-
-          if [ "$PR_STATE" != "OPEN" ]; then
-            echo "merge-summary=Skipped merge because the PR is no longer open." | tee -a "$GITHUB_OUTPUT"
-            exit 0
+          if ! printf '%s' "$PR_DATA" | jq -e '.state == "OPEN" and .isDraft == false and .isCrossRepository == false and any(.labels[]?; .name == "automerge")' >/dev/null; then
+            SUMMARY="Skipped merge because the PR is no longer eligible: it must be open, non-draft, in this repository, and labeled automerge."
+          elif [ "$(printf '%s' "$PR_DATA" | jq -r '.headRefOid')" != "$EXPECTED_HEAD_SHA" ]; then
+            SUMMARY="Skipped merge because the PR head changed; a newer run will handle the updated commit."
+          else
+            ELIGIBLE=true
           fi
 
-          if [ "$HAS_AUTOMERGE_LABEL" != "true" ]; then
-            echo "merge-summary=Skipped merge because the automerge label was removed." | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          echo "eligible=$ELIGIBLE" | tee -a "$GITHUB_OUTPUT"
+          echo "merge-summary=$SUMMARY" | tee -a "$GITHUB_OUTPUT"
 
-          if [ "$HEAD_SHA" != "$EXPECTED_HEAD_SHA" ]; then
-            echo "merge-summary=Skipped merge because the PR head changed; a newer run will poll the updated commit." | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
+      - name: Enable native auto-merge for eligible PR
+        if: ${{ needs.precheck.outputs.mode == 'native' && steps.eligibility.outputs.eligible == 'true' }}
+        id: native-merge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
+        run: |
+          set -euo pipefail
+          gh pr merge "${{ inputs.pr-number }}" --repo "${{ github.repository }}" --auto --squash --match-head-commit "$EXPECTED_HEAD_SHA"
+          echo "merge-summary=Enabled auto-merge." | tee -a "$GITHUB_OUTPUT"
 
-          gh pr merge "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --squash --match-head-commit "$EXPECTED_HEAD_SHA"
+      - name: Merge eligible PR after GitHub checks pass
+        id: poll-merge
+        if: ${{ needs.precheck.outputs.mode == 'poll' && steps.checks.outcome == 'success' && steps.eligibility.outputs.eligible == 'true' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
+        run: |
+          set -euo pipefail
+          gh pr merge "${{ inputs.pr-number }}" --repo "${{ github.repository }}" --squash --match-head-commit "$EXPECTED_HEAD_SHA"
           echo "merge-summary=Merged PR." | tee -a "$GITHUB_OUTPUT"
 
+  summary:
+    name: Automerge Summary
+    needs: [precheck, merge]
+    if: ${{ always() && inputs.automerge-mode != 'disabled' }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
       - name: Workflow summary
         if: ${{ always() }}
-        id: workflow-summary
         shell: bash
         env:
           AUTOMERGE_MODE: ${{ inputs.automerge-mode }}
-          AUTOMERGE_RESULT: ${{ needs.precheck.outputs.mode == 'native' && steps.native-merge.outcome || needs.precheck.outputs.mode == 'poll' && steps.poll-merge.outcome || 'skipped' }}
-          AUTOMERGE_SUMMARY: ${{ steps.native-merge.outputs.merge-summary || steps.poll-merge.outputs.merge-summary }}
           PRECHECK_RESULT: ${{ needs.precheck.result }}
-          PRECHECK_REASON: ${{ needs.precheck.outputs.reason }}
+          MERGE_RESULT: ${{ needs.merge.result }}
+          PR_NUMBER: ${{ inputs.pr-number }}
+          REASON: ${{ needs.precheck.outputs.reason }}
+          MERGE_SUMMARY: ${{ needs.merge.outputs.summary }}
         run: |
           set -euo pipefail
           {
-            echo "### Automerge"
+            echo "### Automerge PR #$PR_NUMBER"
             echo ""
-            echo "mode: \`${AUTOMERGE_MODE}\`"
+            echo "Mode: \`$AUTOMERGE_MODE\`"
             echo ""
-            if [ "${PRECHECK_RESULT}" != "success" ]; then
-              echo "Precheck did not complete successfully."
-            elif [ -n "${PRECHECK_REASON}" ]; then
-              echo "Skipped: ${PRECHECK_REASON}"
-            elif [ "${AUTOMERGE_RESULT}" = "failure" ]; then
-              echo "Automerge did not complete successfully."
-            elif [ -n "${AUTOMERGE_SUMMARY}" ]; then
-              echo "${AUTOMERGE_SUMMARY}"
+            if [ "$PRECHECK_RESULT" = "failure" ]; then
+              echo "Failed to select the PR operation."
+            elif [ "$MERGE_RESULT" = "failure" ]; then
+              echo "PR update failed. See the job logs."
+            elif [ -n "$REASON" ]; then
+              echo "Skipped: $REASON"
             else
-              echo "No automerge change was made."
+              echo "${MERGE_SUMMARY:-No automerge change was made.}"
             fi
-            echo ""
           } >> "$GITHUB_STEP_SUMMARY"
+          [ "$PRECHECK_RESULT" != "failure" ] && [ "$MERGE_RESULT" != "failure" ]

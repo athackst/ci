@@ -1,0 +1,101 @@
+name: Automerge Sweep
+
+on:
+  workflow_call:
+    inputs:
+      automerge-mode:
+        description: Merge strategy for PRs labeled automerge.
+        type: string
+        required: false
+        default: poll
+    secrets:
+      token:
+        description: Token used to discover PRs and perform automerge updates.
+        required: true
+
+jobs:
+  discover:
+    name: Automerge Discovery
+    if: ${{ inputs.automerge-mode != 'disabled' }}
+    permissions:
+      pull-requests: read
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - name: Discover PR updates
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          REPOSITORY: ${{ github.repository }}
+          AUTOMERGE_MODE: ${{ inputs.automerge-mode }}
+        run: |
+          set -euo pipefail
+          case "$AUTOMERGE_MODE" in
+            poll|native|disabled) ;;
+            *) echo "Unsupported automerge mode: $AUTOMERGE_MODE" >&2; exit 1 ;;
+          esac
+          PRS="$(gh api --paginate --slurp "repos/$REPOSITORY/pulls?state=open&per_page=100" | jq 'add // []')"
+          MATRIX="$(printf '%s' "$PRS" | jq -c \
+            --arg repository "$REPOSITORY" '
+            {include: [.[]
+              | select(.state == "open" and .head.repo.full_name == $repository)
+              | select(.draft == false and any(.labels[]?; .name == "automerge"))
+              | {number: .number, head_sha: .head.sha}
+            ]}')"
+          echo "matrix=$MATRIX" | tee -a "$GITHUB_OUTPUT"
+          echo "count=$(printf '%s' "$MATRIX" | jq '.include | length')" | tee -a "$GITHUB_OUTPUT"
+
+  update:
+    name: Automerge Update (${{ matrix.number }})
+    needs: discover
+    if: ${{ needs.discover.result == 'success' && needs.discover.outputs.count != '0' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    uses: ./.github/workflows/automerge.yml
+    with:
+      pr-number: ${{ matrix.number }}
+      head-sha: ${{ matrix.head_sha }}
+      automerge-mode: ${{ inputs.automerge-mode }}
+    secrets:
+      token: ${{ secrets.token }}
+
+  summary:
+    name: Automerge Sweep Summary
+    needs: [discover, update]
+    if: ${{ always() && inputs.automerge-mode != 'disabled' }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Workflow summary
+        if: ${{ always() }}
+        shell: bash
+        env:
+          DISCOVERY_RESULT: ${{ needs.discover.result }}
+          UPDATE_RESULT: ${{ needs.update.result }}
+          PLANNED_COUNT: ${{ needs.discover.outputs.count || '0' }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### Automerge Sweep"
+            echo ""
+            echo "Planned PR updates: $PLANNED_COUNT"
+            if [ "$DISCOVERY_RESULT" = "failure" ]; then
+              echo "PR discovery failed."
+            elif [ "$UPDATE_RESULT" = "failure" ]; then
+              echo "One or more PR updates failed. See the per-PR summaries."
+            elif [ "$PLANNED_COUNT" = "0" ]; then
+              echo "No automerge changes were needed."
+            else
+              echo "PR update jobs: $UPDATE_RESULT"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$DISCOVERY_RESULT" != "failure" ] && [ "$UPDATE_RESULT" != "failure" ]
