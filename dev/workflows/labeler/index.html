@@ -1397,6 +1397,9 @@
 
 <div class="language-yaml highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="na">jobs</span><span class="pi">:</span>
   <span class="na">pr-labels</span><span class="pi">:</span>
+    <span class="na">permissions</span><span class="pi">:</span>
+      <span class="na">contents</span><span class="pi">:</span> <span class="s">read</span>
+      <span class="na">pull-requests</span><span class="pi">:</span> <span class="s">write</span>
     <span class="na">uses</span><span class="pi">:</span> <span class="s">athackst/ci/.github/workflows/labeler.yml@main</span>
     <span class="na">secrets</span><span class="pi">:</span>
       <span class="na">token</span><span class="pi">:</span> <span class="s">$</span>
@@ -1429,6 +1432,10 @@
 <h2 id="advanced">Advanced</h2>
 
 <ul>
+  <li>The <code class="language-plaintext highlighter-rouge">github.token</code> fallback can label Dependabot PRs with the caller’s explicit
+<code class="language-plaintext highlighter-rouge">pull-requests: write</code> permission.</li>
+  <li>Skip fork PRs in <code class="language-plaintext highlighter-rouge">pull_request</code> callers because they have a read-only token
+and cannot access repository secrets.</li>
   <li>Always reads <code class="language-plaintext highlighter-rouge">.github/ci-config.yml</code> from the checked-out repository.</li>
   <li>Delegates the actual labeling logic to the <code class="language-plaintext highlighter-rouge">pr-labeler</code> composite action.</li>
   <li>Adds a workflow summary only when labels were actually added.</li>
