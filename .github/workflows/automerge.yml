@@ -54,7 +54,7 @@ jobs:
         id: decision
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.token }}
+          GH_TOKEN: ${{ secrets.token || github.token }}
           PR_NUMBER: ${{ inputs.pr-number }}
           REPOSITORY: ${{ github.repository }}
           EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
@@ -96,7 +96,7 @@ jobs:
         if: ${{ needs.precheck.outputs.mode == 'disable' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.token }}
+          GH_TOKEN: ${{ secrets.token || github.token }}
         run: |
           set -euo pipefail
           gh pr merge "${{ inputs.pr-number }}" --repo "${{ github.repository }}" --disable-auto
@@ -121,7 +121,7 @@ jobs:
         if: ${{ needs.precheck.outputs.mode == 'native' || steps.checks.outcome == 'success' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.token }}
+          GH_TOKEN: ${{ secrets.token || github.token }}
           EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
         run: |
           set -euo pipefail
@@ -145,7 +145,7 @@ jobs:
         id: native-merge
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.token }}
+          GH_TOKEN: ${{ secrets.token || github.token }}
           EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
         run: |
           set -euo pipefail
@@ -157,7 +157,7 @@ jobs:
         if: ${{ needs.precheck.outputs.mode == 'poll' && steps.checks.outcome == 'success' && steps.eligibility.outputs.eligible == 'true' }}
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.token }}
+          GH_TOKEN: ${{ secrets.token || github.token }}
           EXPECTED_HEAD_SHA: ${{ inputs.head-sha }}
         run: |
           set -euo pipefail
