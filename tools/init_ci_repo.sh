@@ -179,7 +179,7 @@ EOF
     die "Secret value cannot be empty."
   fi
 
-  printf '%s' "${token}" | gh secret set "${secret_name}" --repo "${repo}" --body-file -
+  printf '%s' "${token}" | gh secret set "${secret_name}" --repo "${repo}"
 }
 
 while [ "$#" -gt 0 ]; do
