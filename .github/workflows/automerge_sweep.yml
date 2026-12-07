@@ -28,7 +28,7 @@ jobs:
         id: plan
         shell: bash
         env:
-          GH_TOKEN: ${{ secrets.token }}
+          GH_TOKEN: ${{ secrets.token || github.token }}
           REPOSITORY: ${{ github.repository }}
           AUTOMERGE_MODE: ${{ inputs.automerge-mode }}
         run: |
