@@ -1360,11 +1360,11 @@
 
 <p><code class="language-plaintext highlighter-rouge">ci_update.yml</code> keeps a consumer repository aligned with this CI template.</p>
 
-<h2 id="generated-when">Generated When</h2>
+<h2 id="generated-when">Generated when</h2>
 
 <p>Always generated.</p>
 
-<h2 id="runs-on">Runs On</h2>
+<h2 id="runs-on">Runs on</h2>
 
 <ul>
   <li>Daily schedule at <code class="language-plaintext highlighter-rouge">0 15 * * *</code></li>
@@ -1409,7 +1409,7 @@ contract.</p>
 <ul>
   <li>Runs <code class="language-plaintext highlighter-rouge">copier update</code> through the reusable CI Updater workflow.</li>
   <li>Opens or updates a PR from <code class="language-plaintext highlighter-rouge">ci/update-ci-template</code>.</li>
-  <li>Labels updater PRs automatically for automerge and changelog skipping.</li>
+  <li>Adds <code class="language-plaintext highlighter-rouge">automerge</code> and <code class="language-plaintext highlighter-rouge">skip-changelog</code> to update pull requests.</li>
   <li>Uses <code class="language-plaintext highlighter-rouge">secrets.CI_BOT_TOKEN</code> as the reusable workflow <code class="language-plaintext highlighter-rouge">token</code> secret.</li>
 </ul>
 
@@ -1448,8 +1448,8 @@ contract.</p>
                     <ul id="toc" class="section-nav">
 <li class="toc-entry toc-h1"><a href="#ci-update">CI Update</a>
 <ul>
-<li class="toc-entry toc-h2"><a href="#generated-when">Generated When</a></li>
-<li class="toc-entry toc-h2"><a href="#runs-on">Runs On</a></li>
+<li class="toc-entry toc-h2"><a href="#generated-when">Generated when</a></li>
+<li class="toc-entry toc-h2"><a href="#runs-on">Runs on</a></li>
 <li class="toc-entry toc-h2"><a href="#calls">Calls</a></li>
 <li class="toc-entry toc-h2"><a href="#dependencies">Dependencies</a></li>
 <li class="toc-entry toc-h2"><a href="#permissions">Permissions</a></li>

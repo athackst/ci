@@ -1380,11 +1380,11 @@
 
 <p><code class="language-plaintext highlighter-rouge">pr_labeler.yml</code> applies pull request labels from <code class="language-plaintext highlighter-rouge">.github/ci-config.yml</code>.</p>
 
-<h2 id="generated-when">Generated When</h2>
+<h2 id="generated-when">Generated when</h2>
 
 <p>Always generated.</p>
 
-<h2 id="runs-on">Runs On</h2>
+<h2 id="runs-on">Runs on</h2>
 
 <ul>
   <li><code class="language-plaintext highlighter-rouge">pull_request</code></li>
@@ -1424,11 +1424,10 @@ contract.</p>
 <h2 id="behavior">Behavior</h2>
 
 <ul>
-  <li>Uses the shared CI config as the labeler source.</li>
-  <li>Runs labeling on <code class="language-plaintext highlighter-rouge">pull_request</code> using the caller’s available token permissions.</li>
-  <li>Uses <code class="language-plaintext highlighter-rouge">secrets.CI_BOT_TOKEN</code> as the reusable workflow <code class="language-plaintext highlighter-rouge">token</code> secret.</li>
-  <li>The reusable workflow checks out the repository configuration and delegates matching to the
-<a href="/ci/dev/actions/pr-labeler/"><code class="language-plaintext highlighter-rouge">pr-labeler</code></a> composite action.</li>
+  <li>Applies labels from <code class="language-plaintext highlighter-rouge">.github/ci-config.yml</code> to pull requests from the same
+repository.</li>
+  <li>For Dependabot runs, the labeler can use <code class="language-plaintext highlighter-rouge">github.token</code> without a Dependabot
+secret. The <a href="/ci/dev/copier/pr_automerge/">automerge sweep</a> picks up the resulting labels.</li>
 </ul>
 
 
@@ -1466,8 +1465,8 @@ contract.</p>
                     <ul id="toc" class="section-nav">
 <li class="toc-entry toc-h1"><a href="#pr-labeler">PR Labeler</a>
 <ul>
-<li class="toc-entry toc-h2"><a href="#generated-when">Generated When</a></li>
-<li class="toc-entry toc-h2"><a href="#runs-on">Runs On</a></li>
+<li class="toc-entry toc-h2"><a href="#generated-when">Generated when</a></li>
+<li class="toc-entry toc-h2"><a href="#runs-on">Runs on</a></li>
 <li class="toc-entry toc-h2"><a href="#calls">Calls</a></li>
 <li class="toc-entry toc-h2"><a href="#dependencies">Dependencies</a></li>
 <li class="toc-entry toc-h2"><a href="#permissions">Permissions</a></li>
