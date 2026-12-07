@@ -8,7 +8,7 @@ Always generated.
 
 ## Runs On
 
-- `pull_request_target` when labels are added or removed
+- `pull_request` when labels are added or removed
 
 ## Calls
 

@@ -45,7 +45,7 @@ class AutomergeWorkflowTests(unittest.TestCase):
     def test_callers_trigger_on_new_commits(self):
         for path in (CALLER_PATH, TEMPLATE_CALLER_PATH):
             caller = yaml.safe_load(path.read_text(encoding="utf-8"))
-            self.assertIn("synchronize", caller[True]["pull_request_target"]["types"])
+            self.assertIn("synchronize", caller[True]["pull_request"]["types"])
 
     def test_caller_queues_label_events_without_cancelling_required_checks(self):
         concurrency = self.caller["concurrency"]
