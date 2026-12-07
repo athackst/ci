@@ -31,10 +31,8 @@ Apply pull request labels using a centralized labeler configuration.
 
 ## Advanced
 
-- Uses the bundled labeler config when `configuration-path` is not set.
-- If a custom `configuration-path` is missing, the action falls back to the bundled config.
-- Config is schema-validated and flattened before calling `actions/labeler`.
-- Intended for pull request contexts where labels can be applied.
+If the file specified by `configuration-path` is missing, the action uses its
+bundled configuration.
 
 ## Examples
 

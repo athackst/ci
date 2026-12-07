@@ -50,11 +50,14 @@ Add a repository secret named `CI_BOT_TOKEN`:
 2. In the repository, go to `Settings -> Secrets and variables -> Actions`.
 3. Add a new repository secret named `CI_BOT_TOKEN` with that token value.
 
+Dependabot labeling can use `github.token`. The hourly sweep picks up the
+labels without requiring a Dependabot secret.
+
 Required repository permissions for the token:
 
 - `Contents: Read and write` for update commits and draft releases.
 - `Issues: Read and write` for repository labels.
-- `Pull requests: Read and write` for PR labels, updater PRs, and automerge.
+- `Pull requests: Read and write` for PR labels and updater PRs.
 - `Workflows: Read and write` for commits that create or update workflow files.
 
 If a caller opts into `deploy_site.yml` with `enablement: true`, its token also
@@ -108,10 +111,11 @@ entrypoint workflows plus a shared CI config.
 
 `automerge_mode`
 
-- Chooses how `pr_automerge.yml` handles labeled pull requests.
-- `poll` is the default and waits for checks before merging directly, which works on private repos without GitHub native auto-merge support.
-- `native` enables GitHub auto-merge for labeled PRs and lets GitHub merge when requirements are met.
-- `disabled` keeps the workflow in place but disables automerge actions.
+- Chooses how `pr_automerge.yml` handles same-repository PRs labeled `automerge`, including Dependabot and managed CI updates.
+- `native` is the template default. It enables GitHub auto-merge for eligible PRs and lets GitHub merge when requirements are met. Enable auto-merge in repository settings to use it.
+- `poll` waits for checks before merging directly. It is the reusable workflow's default when called without an explicit mode.
+- `disabled` skips all automerge work, including discovery and cancellation of existing native auto-merge.
+- For event handling and scheduled runs, see [PR Automerge](copier/pr_automerge.md).
 
 `do_releases`
 

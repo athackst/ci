@@ -58,8 +58,10 @@ Consumer repos should call workflows from this repo at `@main` unless explicitly
 ## Automerge Policy
 
 - Label-driven: PRs with `automerge` label are auto-merged.
+- Automatically merge same-repository PRs carrying the `automerge` label.
 - Duplicate runs are acceptable if they preserve eventual merge behavior.
-- Automerge callers use per-PR concurrency with `cancel-in-progress: false` so label bursts do not leave required checks cancelled. Poll mode relies on its final live PR state and label check for merge safety.
+- Removing the automerge label directly disables native auto-merge based on the event.
+- Automerge callers pass `github.token`; labeling that must trigger an immediate event uses `CI_BOT_TOKEN`. Dependabot secrets are optional because the sweep recovers labels added with `github.token`.
 
 ## Commenting Policy
 
