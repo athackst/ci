@@ -1488,6 +1488,7 @@
 
 <ul>
   <li>Uses the bundled Jekyll configuration and gems rather than repository-managed config files.</li>
+  <li>Markdown links beginning with <code class="language-plaintext highlighter-rouge">./</code> point to raw GitHub files at the checked-out commit when the target exists in that commit. Use a link such as <code class="language-plaintext highlighter-rouge">docs.md</code> for a rendered page. <a href="https://github.com/PrimerPages/jekyll-raw-links">jekyll-raw-links</a></li>
   <li>Runs semiliterate extraction in temporary container storage when <code class="language-plaintext highlighter-rouge">semiliterate</code> is enabled.</li>
   <li>Runs <code class="language-plaintext highlighter-rouge">jekyll build</code> when used as a GitHub Action.</li>
   <li>The container accepts <code class="language-plaintext highlighter-rouge">serve</code> for local preview on port 4000.</li>
