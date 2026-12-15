@@ -98,6 +98,12 @@ case "$SEMILITERATE" in
     ;;
 esac
 
+# The checkout can belong to the host runner while Git runs inside the container.
+GIT_CONFIG_COUNT="${GIT_CONFIG_COUNT:-0}"
+export "GIT_CONFIG_KEY_${GIT_CONFIG_COUNT}=safe.directory"
+export "GIT_CONFIG_VALUE_${GIT_CONFIG_COUNT}=$WORKSPACE_PATH"
+export GIT_CONFIG_COUNT="$((GIT_CONFIG_COUNT + 1))"
+
 if [[ -z "$REPOSITORY" ]]; then
   remote_url="$(git -C "$WORKSPACE" config --get remote.origin.url 2>/dev/null || true)"
   if [[ "$remote_url" =~ ^git@github\.com:(.+)\.git$ ]]; then
@@ -135,6 +141,7 @@ find "$SITE_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
 
 BUILD_SOURCE="$SOURCE_PATH"
 EXTRACTED_SOURCE=""
+export RAW_LINK_SOURCE="${RAW_LINK_SOURCE:-$SOURCE_PATH}"
 if [[ "$SEMILITERATE" = "true" ]]; then
   EXTRACTED_SOURCE="$(mktemp -d /tmp/jekyll-source.XXXXXX)"
   trap 'rm -rf -- "$EXTRACTED_SOURCE"' EXIT

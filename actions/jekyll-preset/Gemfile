@@ -9,6 +9,7 @@ group :jekyll_plugins do
     gem 'jekyll-awesome-nav', '0.2.1'
     gem 'jekyll-gfm-admonitions', '1.4.4'
     gem 'jekyll-octicons', '19.8.0'
+    gem 'jekyll-raw-links', '0.1.1'
     gem 'jekyll-relative-links', '0.7.0'
     gem 'jekyll-sitemap', '1.4.0'
     gem 'jekyll-tagging', '1.1.0'

@@ -408,6 +408,7 @@ jobs:
           set -euo pipefail
           mkdir -p tests/generated/jekyll-source/site
           cp -R actions/jekyll-preset/tests/fixtures/jekyll_site/. tests/generated/jekyll-source/
+          printf '\n[Repository license](./../../../LICENSE)\n' >> tests/generated/jekyll-source/index.md
           echo "stale output" > tests/generated/jekyll-source/site/stale.html
 
       - name: Test Jekyll site preset

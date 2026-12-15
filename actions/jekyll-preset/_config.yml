@@ -26,6 +26,7 @@ plugins:
   - jekyll-gfm-admonitions
   - jekyll-octicons
   - jekyll-optional-front-matter
+  - jekyll-raw-links
   - jekyll-readme-index
   - jekyll-relative-links
   - jekyll-seo-tag
