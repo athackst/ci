@@ -19,6 +19,7 @@ jobs:
 | `source` | (optional) Source directory for the site. | `.` |
 | `version` | (optional) Version path to append to the site base path, for example `dev` or `1.2.3`. | `""` |
 | `semiliterate` | (optional) Extract docs with semiliterate before building. | `true` |
+| `search` | (optional) Enable site search and generate a Pagefind index. | `false` |
 | `artifact-name` | (optional) Artifact name for the built site. | `github-pages` |
 
 ## Outputs
@@ -42,6 +43,7 @@ jobs:
 - Builds with the bundled Jekyll preset, Ruby gems, and containerized toolchain.
 - Treats the selected `source` directory as site content.
 - Optionally extracts source content with semiliterate inside the preset container.
+- Set `search: true` in the caller to include a Pagefind index in the site artifact.
 - The workflow outputs retain the root site location; `version` is appended to the base path passed to Jekyll.
 - Versioned builds enable the shared versions manifest used by the theme's version selector.
 - Exposes site metadata outputs for downstream workflows such as HTMLProofer and site deploy.

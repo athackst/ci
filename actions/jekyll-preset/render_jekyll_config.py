@@ -42,6 +42,7 @@ def main() -> int:
     parser.add_argument("--repository", required=True)
     parser.add_argument("--versions-config", required=True)
     parser.add_argument("--base-path", required=True)
+    parser.add_argument("--search", action="store_true")
     args = parser.parse_args()
 
     rendered = render_yaml_template(
@@ -56,6 +57,9 @@ def main() -> int:
             "base_path": args.base_path,
         },
     )
+
+    if args.search:
+        rendered["search"] = {"enabled": True}
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as stream:

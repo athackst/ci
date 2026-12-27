@@ -51,6 +51,11 @@ inputs:
     required: false
     default: 'true'
 
+  search:
+    description: 'Enable the PrimerPages search UI.'
+    required: false
+    default: 'false'
+
 outputs:
   site-path:
     description: Relative path to the built site in the workspace.
@@ -80,3 +85,5 @@ runs:
     - ${{ inputs.base-url }}
     - --semiliterate
     - ${{ inputs.semiliterate }}
+    - --search
+    - ${{ inputs.search }}
