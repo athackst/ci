@@ -18,6 +18,11 @@ on:
         type: boolean
         required: false
         default: true
+      search:
+        description: Enable site search and generate a Pagefind index
+        type: boolean
+        required: false
+        default: false
       artifact-name:
         description: "Artifact name for the built site."
         type: string
@@ -66,9 +71,16 @@ jobs:
           source: ${{ inputs.source }}
           site-dir: _site
           semiliterate: ${{ inputs.semiliterate }}
+          search: ${{ inputs.search }}
           versions-config: ${{ inputs.version != '' && format('{0}/versions.json', steps.pages.outputs.base_path) || '' }}
           base-path: ${{ steps.pages.outputs.base_path }}
           base-url: ${{ steps.pages.outputs.base_path }}${{ inputs.version != '' && format('/{0}', inputs.version) || '' }}
+
+      - name: Build search index
+        if: ${{ inputs.search }}
+        env:
+          SITE_PATH: ${{ steps.site.outputs.site-path }}
+        run: npx --yes pagefind@1.6.0 --site "$SITE_PATH"
 
       - name: Show site output
         run: |

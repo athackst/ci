@@ -3,7 +3,7 @@
 source 'https://rubygems.org'
 
 gem 'jekyll', '4.4.1'
-gem 'jekyll-theme-primerpages', '2.3.3'
+gem 'jekyll-theme-primerpages', '2.5.0'
 
 group :jekyll_plugins do
     gem 'jekyll-awesome-nav', '0.2.1'

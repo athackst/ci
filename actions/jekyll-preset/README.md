@@ -26,6 +26,7 @@ Build or serve a Jekyll site with the managed CI configuration, theme, semiliter
 | `base-path` | The root site path used by the version selector. (optional) | `""` |
 | `base-url` | The base URL path passed to Jekyll. (optional) | `""` |
 | `semiliterate` | Extract source content with semiliterate before building. (optional) | `true` |
+| `search` | Enable the PrimerPages search UI. (optional) | `false` |
 
 ## Outputs
 
@@ -43,6 +44,7 @@ When `github.token` is passed as `JEKYLL_GITHUB_TOKEN`, `contents: read` is suff
 - Markdown links beginning with `./` point to raw GitHub files at the checked-out commit when the target exists in that commit. Use a link such as `docs.md` for a rendered page. [jekyll-raw-links](https://github.com/PrimerPages/jekyll-raw-links)
 - Runs semiliterate extraction in temporary container storage when `semiliterate` is enabled.
 - Runs `jekyll build` when used as a GitHub Action.
+- Set `search: true` to enable the search UI. If you call the action directly, run Pagefind on the built site before publishing. The reusable Jekyll Site workflow handles indexing for you.
 - The container accepts `serve` for local preview on port 4000.
 - Uses `.nav.yml` files for navigation configuration.
 - Local `serve` performs semiliterate extraction once at startup; restart the container to extract subsequent source changes.

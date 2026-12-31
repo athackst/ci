@@ -21,10 +21,11 @@ VERSIONS_CONFIG=""
 BASE_PATH=""
 BASE_URL=""
 SEMILITERATE="true"
+SEARCH="false"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --source|--site-dir|--title|--description|--image|--edit-url|--repository|--versions-config|--base-path|--base-url|--semiliterate)
+    --source|--site-dir|--title|--description|--image|--edit-url|--repository|--versions-config|--base-path|--base-url|--semiliterate|--search)
       [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
       key="${1#--}"
       value="$2"
@@ -40,6 +41,7 @@ while [[ $# -gt 0 ]]; do
         base-path) BASE_PATH="$value" ;;
         base-url) BASE_URL="$value" ;;
         semiliterate) SEMILITERATE="$value" ;;
+        search) SEARCH="$value" ;;
       esac
       shift 2
       ;;
@@ -98,6 +100,15 @@ case "$SEMILITERATE" in
     ;;
 esac
 
+case "$SEARCH" in
+  true|false)
+    ;;
+  *)
+    echo "search must be true or false: $SEARCH" >&2
+    exit 2
+    ;;
+esac
+
 # The checkout can belong to the host runner while Git runs inside the container.
 GIT_CONFIG_COUNT="${GIT_CONFIG_COUNT:-0}"
 export "GIT_CONFIG_KEY_${GIT_CONFIG_COUNT}=safe.directory"
@@ -125,6 +136,11 @@ fi
 rm -rf "$CONFIG_DIRECTORY"
 mkdir -p "$CONFIG_DIRECTORY"
 
+SEARCH_CONFIG_ARGS=()
+if [[ "$COMMAND" = "build" && "$SEARCH" = "true" ]]; then
+  SEARCH_CONFIG_ARGS+=(--search)
+fi
+
 python "$PRESET_DIRECTORY/render_jekyll_config.py" \
   --template "$PRESET_DIRECTORY/_config.yml.in" \
   --output "$CONFIG_DIRECTORY/_config.yml" \
@@ -134,7 +150,8 @@ python "$PRESET_DIRECTORY/render_jekyll_config.py" \
   --edit-url "$EDIT_URL" \
   --repository "$REPOSITORY" \
   --versions-config "$VERSIONS_CONFIG" \
-  --base-path "$BASE_PATH"
+  --base-path "$BASE_PATH" \
+  "${SEARCH_CONFIG_ARGS[@]}"
 
 mkdir -p "$SITE_PATH"
 find "$SITE_PATH" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
